@@ -1,0 +1,720 @@
+ALTERED SOURCE VERSION of FluidX3D (https://github.com/ProjectPhysX/FluidX3D, commit 60db47c), for the "wind-tunnel" app.
+FluidX3D is Copyright (c) 2022-2026 Dr. Moritz Lehmann; its license, third_party/fluidx3d/LICENSE.md, also applies to this patch.
+
+--- a/defines.hpp
++++ b/defines.hpp
+@@ -1,3 +1,4 @@
++// ALTERED SOURCE VERSION: modified for the "wind-tunnel" app; this is not the original FluidX3D. Changes are marked with "wind-tunnel".
+ #pragma once
+ 
+ 
+@@ -7,30 +8,30 @@
+ #define D3Q19 // choose D3Q19 velocity set for 3D; allocates 93 (FP32) or 55 (FP16) Bytes/cell; (default)
+ //#define D3Q27 // choose D3Q27 velocity set for 3D; allocates 125 (FP32) or 71 (FP16) Bytes/cell
+ 
+-#define SRT // choose single-relaxation-time LBM collision operator; (default)
+-//#define TRT // choose two-relaxation-time LBM collision operator
++//#define SRT // choose single-relaxation-time LBM collision operator; (default)
++#define TRT // choose two-relaxation-time LBM collision operator
+ 
+ #define FP16S // optional for 2x speedup and 2x VRAM footprint reduction: compress LBM DDFs to range-shifted IEEE-754 FP16; number conversion is done in hardware; all arithmetic is still done in FP32
+ //#define FP16C // optional for 2x speedup and 2x VRAM footprint reduction: compress LBM DDFs to more accurate custom FP16C format; number conversion is emulated in software; all arithmetic is still done in FP32
+ 
+-#define BENCHMARK // disable all extensions and setups and run benchmark setup instead
++//#define BENCHMARK // disable all extensions and setups and run benchmark setup instead
+ 
+-//#define VOLUME_FORCE // enables global force per volume in one direction (equivalent to a pressure gradient); specified in the LBM class constructor; the force can be changed on-the-fly between time steps at no performance cost
+-//#define FORCE_FIELD // enables computing the forces on solid boundaries with lbm.update_force_field(); and enables setting the force for each lattice point independently (enable VOLUME_FORCE too); allocates an extra 12 Bytes/cell
+-//#define EQUILIBRIUM_BOUNDARIES // enables fixing the velocity/density by marking cells with TYPE_E; can be used for inflow/outflow; does not reflect shock waves
++#define VOLUME_FORCE // enables global force per volume in one direction (equivalent to a pressure gradient); specified in the LBM class constructor; the force can be changed on-the-fly between time steps at no performance cost
++#define FORCE_FIELD // enables computing the forces on solid boundaries with lbm.update_force_field(); and enables setting the force for each lattice point independently (enable VOLUME_FORCE too); allocates an extra 12 Bytes/cell
++#define EQUILIBRIUM_BOUNDARIES // enables fixing the velocity/density by marking cells with TYPE_E; can be used for inflow/outflow; does not reflect shock waves
+ //#define MOVING_BOUNDARIES // enables moving solids: set solid cells to TYPE_S and set their velocity u unequal to zero
+ //#define SURFACE // enables free surface LBM: mark fluid cells with TYPE_F; at initialization the TYPE_I interface and TYPE_G gas domains will automatically be completed; allocates an extra 12 Bytes/cell
+ //#define TEMPERATURE // enables temperature extension; set fixed-temperature cells with TYPE_T (similar to EQUILIBRIUM_BOUNDARIES); allocates an extra 32 (FP32) or 18 (FP16) Bytes/cell
+-//#define SUBGRID // enables Smagorinsky-Lilly subgrid turbulence LES model to keep simulations with very large Reynolds number stable
++#define SUBGRID // enables Smagorinsky-Lilly subgrid turbulence LES model to keep simulations with very large Reynolds number stable
+ //#define PARTICLES // enables particles with immersed-boundary method (for 2-way coupling also activate VOLUME_FORCE and FORCE_FIELD; only supported in single-GPU)
+ 
+ //#define INTERACTIVE_GRAPHICS // enable interactive graphics; start/pause the simulation by pressing P; either Windows or Linux X11 desktop must be available; on Linux: change to "compile on Linux with X11" command in make.sh
+ //#define INTERACTIVE_GRAPHICS_ASCII // enable interactive graphics in ASCII mode the console; start/pause the simulation by pressing P
+-//#define GRAPHICS // run FluidX3D in the console, but still enable graphics functionality for writing rendered frames to the hard drive
++#define GRAPHICS // run FluidX3D in the console, but still enable graphics functionality for writing rendered frames to the hard drive
+ 
+-#define GRAPHICS_FRAME_WIDTH 1920 // set frame width if only GRAPHICS is enabled
+-#define GRAPHICS_FRAME_HEIGHT 1080 // set frame height if only GRAPHICS is enabled
+-#define GRAPHICS_BACKGROUND_COLOR 0x000000 // set background color; black background (default) = 0x000000, white background = 0xFFFFFF
++#define GRAPHICS_FRAME_WIDTH 1600 // set frame width if only GRAPHICS is enabled
++#define GRAPHICS_FRAME_HEIGHT 960 // set frame height if only GRAPHICS is enabled
++#define GRAPHICS_BACKGROUND_COLOR 0x0C1118 // set background color; black background (default) = 0x000000, white background = 0xFFFFFF
+ #define GRAPHICS_U_MAX 0.18f // maximum velocity for velocity coloring in units of LBM lattice speed of sound (c=1/sqrt(3)) (default: 0.18f)
+ #define GRAPHICS_RHO_DELTA 0.001f // coloring range for density rho will be [1.0f-GRAPHICS_RHO_DELTA, 1.0f+GRAPHICS_RHO_DELTA] (default: 0.001f)
+ #define GRAPHICS_T_DELTA 1.0f // coloring range for temperature T will be [1.0f-GRAPHICS_T_DELTA, 1.0f+GRAPHICS_T_DELTA] (default: 1.0f)
+--- a/graphics.cpp
++++ b/graphics.cpp
+@@ -1,3 +1,4 @@
++// ALTERED SOURCE VERSION: modified for the "wind-tunnel" app; this is not the original FluidX3D. Changes are marked with "wind-tunnel".
+ #include "graphics.hpp"
+ 
+ vector<string> main_arguments = vector<string>(); // console arguments
+@@ -825,7 +826,7 @@
+ 
+ #endif // INTERACTIVE_GRAPHICS_ASCII
+ 
+-#if !defined(INTERACTIVE_GRAPHICS) && !defined(INTERACTIVE_GRAPHICS_ASCII)
++#if 0 // wind-tunnel: the app provides its own main()
+ 
+ int main(int argc, char* argv[]) {
+ 	main_arguments = get_main_arguments(argc, argv);
+--- a/graphics.hpp
++++ b/graphics.hpp
+@@ -1,3 +1,4 @@
++// ALTERED SOURCE VERSION: modified for the "wind-tunnel" app; this is not the original FluidX3D. Changes are marked with "wind-tunnel".
+ #pragma once
+ 
+ #define WINDOW_NAME "FluidX3D"
+@@ -35,6 +36,8 @@
+ 	bool vr=false, tv=false; // virtual reality mode (enables stereoscopic rendering), VR TV mode
+ 	float eye_distance = 8.0f; // distance between cameras in VR mode
+ 	bool autorotation = false; // autorotation
++	float wt_scale[5] = { 5.0f, 500.0f, 1E-4f, 0.0f, 1.0f }; // wind-tunnel: runtime scales: velocity, density, Q threshold, surface force (0 = plain surface), arrow size
++	float3 wt_focus = float3(0.0f); // wind-tunnel: point the camera orbits around
+ 	bool lockmouse = false; // mouse movement won't change camera view when this is true
+ 	std::atomic_bool key_update = true; // a key variable has been updated
+ 	std::atomic_bool allow_rendering = false; // allows interactive redering if true
+@@ -178,9 +181,9 @@
+ 		switch(i) {
+ 			case  0: return zoom   ; // camera zoom
+ 			case  1: return dis    ; // distance from camera to rotation center
+-			case  2: return free ? pos.x : 0.0f; // camera position
+-			case  3: return free ? pos.y : 0.0f;
+-			case  4: return free ? pos.z : 0.0f;
++			case  2: return free ? pos.x : wt_focus.x; // camera position; wind-tunnel: 0.0f -> wt_focus
++			case  3: return free ? pos.y : wt_focus.y;
++			case  4: return free ? pos.z : wt_focus.z;
+ 			case  5: return R.xx; // camera rotation matrix
+ 			case  6: return R.xy;
+ 			case  7: return R.xz;
+@@ -191,6 +194,7 @@
+ 			case 12: return R.zy;
+ 			case 13: return R.zz;
+ 			case 14: return as_float((uint)vr<<31|(uint)tv<<30|((uint)float_to_half(eye_distance)&0xFFFF)); // stereoscopic rendering parameters
++			case 15: case 16: case 17: case 18: case 19: return wt_scale[i-15u]; // wind-tunnel
+ 			default: return 0.0f;
+ 		}
+ 	}
+--- a/kernel.cpp
++++ b/kernel.cpp
+@@ -1,3 +1,4 @@
++// ALTERED SOURCE VERSION: modified for the "wind-tunnel" app; this is not the original FluidX3D. Changes are marked with "wind-tunnel".
+ #include "kernel.hpp" // note: unbalanced round brackets () are not allowed and string literals can't be arbitrarily long, so periodically interrupt with )+R(
+ string opencl_c_container() { return R( // ########################## begin of OpenCL C code ####################################################################
+ 
+@@ -161,6 +162,9 @@
+ 	return c; // disable flat shading, just return input color
+ )+"#endif"+R( // GRAPHICS_TRANSPARENCY
+ }
++)+R(int wt_pressure_color(const float x) { // wind-tunnel: suction (blue) - neutral (light gray) - pressure (red)
++	return x>0.0f ? color_mix(0xE8452C, 0xDFDFDF, clamp(x, 0.0f, 1.0f)) : color_mix(0x2F7BFF, 0xDFDFDF, clamp(-x, 0.0f, 1.0f));
++}
+ )+R(bool is_off_screen(const int x, const int y, const int stereo) {
+ 	switch(stereo) {
+ 		default: return x<                 0||x>=def_screen_width  ||y<0||y>=def_screen_height; // entire screen
+@@ -1543,11 +1547,11 @@
+ 		calculate_rho_u(fhn, &rhon, &uxn, &uyn, &uzn); // calculate density and velocity fields from fi
+ 	}
+ )+"#endif"+R( // EQUILIBRIUM_BOUNDARIES
+-	float fxn=fx, fyn=fy, fzn=fz; // force starts as constant volume force, can be modified before call of calculate_forcing_terms(...)
++	float fxn=0.0f, fyn=0.0f, fzn=0.0f; // wind-tunnel: fx is used for the relaxation rate. Original: =fx, =fy, =fz // force starts as constant volume force, can be modified before call of calculate_forcing_terms(...)
+ 	float Fin[def_velocity_set]; // forcing terms
+ 
+ )+"#ifdef FORCE_FIELD"+R(
+-	{ // separate block to avoid variable name conflicts
++	if(flagsn&TYPE_Y) { // wind-tunnel: only fan cells have a force
+ 		fxn += F[                 n]; // apply force field
+ 		fyn += F[    def_N+(ulong)n];
+ 		fzn += F[2ul*def_N+(ulong)n];
+@@ -1606,7 +1610,8 @@
+ 		uxn = clamp(fma(fxn, rho2, uxn), -def_c, def_c); // limit velocity (for stability purposes)
+ 		uyn = clamp(fma(fyn, rho2, uyn), -def_c, def_c); // force term: F*dt/(2*rho)
+ 		uzn = clamp(fma(fzn, rho2, uzn), -def_c, def_c);
+-		calculate_forcing_terms(uxn, uyn, uzn, fxn, fyn, fzn, Fin); // calculate volume force terms Fin from velocity field (Guo forcing, Krueger p.233f)
++		if(!(flagsn&TYPE_Y)) for(uint i=0u; i<def_velocity_set; i++) Fin[i] = 0.0f; // wind-tunnel
++		else calculate_forcing_terms(uxn, uyn, uzn, fxn, fyn, fzn, Fin); // calculate volume force terms Fin from velocity field (Guo forcing, Krueger p.233f)
+ )+"#else"+R( // VOLUME_FORCE
+ 		uxn = clamp(uxn, -def_c, def_c); // limit velocity (for stability purposes)
+ 		uyn = clamp(uyn, -def_c, def_c); // force term: F*dt/(2*rho)
+@@ -1630,7 +1635,7 @@
+ 
+ 	float feq[def_velocity_set]; // equilibrium DDFs
+ 	calculate_f_eq(rhon, uxn, uyn, uzn, feq); // calculate equilibrium DDFs
+-	float w = def_w; // LBM relaxation rate w = dt/tau = dt/(nu/c^2+dt/2) = 1/(3*nu+1/2)
++	float w = fx; // wind-tunnel: relaxation rate comes in through the otherwise unused fx parameter, so viscosity can change at runtime. Original: def_w // LBM relaxation rate w = dt/tau = dt/(nu/c^2+dt/2) = 1/(3*nu+1/2)
+ 
+ )+"#ifdef SUBGRID"+R(
+ 	{ // Smagorinsky-Lilly subgrid turbulence model, source: https://arxiv.org/pdf/comp-gas/9401004.pdf, in the eq. below (26), it is "tau_0" not "nu_0", and "sqrt(2)/rho" (they call "rho" "n") is missing
+@@ -1875,10 +1880,10 @@
+ 
+ 	float rhon, uxn, uyn, uzn; // calculate local density and velocity for collision
+ 	calculate_rho_u(fhn, &rhon, &uxn, &uyn, &uzn); // calculate density and velocity fields from fi
+-	float fxn=fx, fyn=fy, fzn=fz; // force starts as constant volume force, can be modified before call of calculate_forcing_terms(...)
++	float fxn=0.0f, fyn=0.0f, fzn=0.0f; // wind-tunnel: fx is used for the relaxation rate. Original: =fx, =fy, =fz // force starts as constant volume force, can be modified before call of calculate_forcing_terms(...)
+ 
+ )+"#ifdef FORCE_FIELD"+R(
+-	{ // separate block to avoid variable name conflicts
++	if(flagsn&TYPE_Y) { // wind-tunnel: only fan cells have a force
+ 		fxn += F[                 n]; // apply force field
+ 		fyn += F[    def_N+(ulong)n];
+ 		fzn += F[2ul*def_N+(ulong)n];
+@@ -1937,6 +1942,9 @@
+ 	neighbors(n, j); // calculate neighbor indices
+ 	float fhn[def_velocity_set]; // local DDFs
+ 	load_f(n, fhn, fi, j, t); // perform streaming (part 2)
++	for(uint i=1u; i<def_velocity_set; i++) { // wind-tunnel: only count what comes from fluid cells; between solid cells there may be stale values after the model has moved
++		if((flags[j[i&1u ? i+1u : i-1u]]&TYPE_BO)==TYPE_S) fhn[i] = 0.0f;
++	}
+ 	float Fb=1.0f, fx=0.0f, fy=0.0f, fz=0.0f;
+ 	calculate_rho_u(fhn, &Fb, &fx, &fy, &fz); // abuse calculate_rho_u() method for calculating force
+ 	store3(F, n, 2.0f*Fb*(float3)(fx, fy, fz)); // 2x because fi are reflected on solid boundary cells (bounced-back)
+@@ -2559,7 +2567,7 @@
+ 			const uint3 xyz_local_c = (uint3)(t_local_c%(LSF+1u), t_local_c/(LSF+1u), n_local_c/((LSF+1u)*(LSF+1u))); // n = x+(y+z*Ny)*Nx
+ 			const uint3 xyz_global_c = (LSF*xyz_global+xyz_local_c)%(uint3)(def_Nx, def_Ny, def_Nz); // apply periodic boundaries
+ 			const uxx n_global_c = index(xyz_global_c);
+-			const uchar flags_nc = (flags[n_global_c]&TYPE_BO)==TYPE_S; // load flags from global memory into local memory
++			const uchar flags_nc = (flags[n_global_c]&(TYPE_BO|TYPE_X))==(TYPE_S|TYPE_X); // wind-tunnel: only draw the model, not the ground // // load flags from global memory into local memory
+ 			flags_cache[n_local_c] = flags_nc;
+ )+"#ifdef FORCE_FIELD"+R(
+ 			F_cache[n_local_c] = (flags_nc ? load3(F, n_global_c) : (float3)(0.0f, 0.0f, 0.0f)); // load F from global memory into local memory
+@@ -2608,7 +2616,7 @@
+ )+"#else"+R( // do not use local memory
+ 	uxx j[8];
+ 	calculate_j8(xyz, j);
+-	for(uint i=0u; i<8u; i++) v[i] = (flags[j[i]]&TYPE_BO)==TYPE_S;
++	for(uint i=0u; i<8u; i++) v[i] = (flags[j[i]]&(TYPE_BO|TYPE_X))==(TYPE_S|TYPE_X); // wind-tunnel
+ )+"#ifdef FORCE_FIELD"+R(
+ 	for(uint i=0u; i<8u; i++) Fj[i] = (v[i] ? load3(F, j[i]) : (float3)(0.0f, 0.0f, 0.0f));
+ )+"#endif"+R( // FORCE_FIELD
+@@ -2624,9 +2632,9 @@
+ 		int c0=0xDFDFDF, c1=0xDFDFDF, c2=0xDFDFDF;
+ )+"#ifdef FORCE_FIELD"+R(
+ 		const float3 normal = normalize(cross(p1-p0, p2-p0));
+-		c0 = colorscale_twocolor(0.5f+def_scale_F*dot(trilinear3(p0, Fj), normal));
+-		c1 = colorscale_twocolor(0.5f+def_scale_F*dot(trilinear3(p1, Fj), normal));
+-		c2 = colorscale_twocolor(0.5f+def_scale_F*dot(trilinear3(p2, Fj), normal));
++		if(def_scale_F>0.0f) c0 = wt_pressure_color(def_scale_F*dot(trilinear3(p0, Fj), normal)); // wind-tunnel
++		if(def_scale_F>0.0f) c1 = wt_pressure_color(def_scale_F*dot(trilinear3(p1, Fj), normal)); // wind-tunnel
++		if(def_scale_F>0.0f) c2 = wt_pressure_color(def_scale_F*dot(trilinear3(p2, Fj), normal)); // wind-tunnel
+ )+"#else"+R( // FORCE_FIELD
+ 		const float3 normal = cross(p1-p0, p2-p0); // no normalize needed for shading()
+ )+"#endif"+R( // FORCE_FIELD
+@@ -2669,9 +2677,9 @@
+ }
+ 
+ )+"#ifndef TEMPERATURE"+R(
+-)+R(int ray_grid_traverse_sum(const int background_color, const ray r, const uint Nx, const uint Ny, const uint Nz, const int field_mode, const global float* rho, const global float* u, const global uchar* flags) {
++)+R(int ray_grid_traverse_sum(const float wt_su, const float wt_sr, const int background_color, const ray r, const uint Nx, const uint Ny, const uint Nz, const int field_mode, const global float* rho, const global float* u, const global uchar* flags) {
+ )+"#else"+R( // TEMPERATURE
+-)+R(int ray_grid_traverse_sum(const int background_color, const ray r, const uint Nx, const uint Ny, const uint Nz, const int field_mode, const global float* rho, const global float* u, const global uchar* flags, const global float* T) {
++)+R(int ray_grid_traverse_sum(const float wt_su, const float wt_sr, const int background_color, const ray r, const uint Nx, const uint Ny, const uint Nz, const int field_mode, const global float* rho, const global float* u, const global uchar* flags, const global float* T) {
+ )+"#endif"+R( // TEMPERATURE
+ 	float sum = 0.0f;
+ 	float traversed_cells_weighted = 0.0f;
+@@ -2696,14 +2704,14 @@
+ 				const uxx n = index((uint3)((uint)clamp(xyz.x, 0, (int)Nx-1), (uint)clamp(xyz.y, 0, (int)Ny-1), (uint)clamp(xyz.z, 0, (int)Nz-1)));
+ 				if(!(flags[n]&(TYPE_S|TYPE_E|TYPE_G))) {
+ 					const float un = length(load3(u, n));
+-					const float weight = fmin(un, fabs(un-0.5f/def_scale_u));
++					const float weight = fmin(un, fabs(un-0.5f/wt_su));
+ 					sum = fma(weight, un, sum);
+ 					traversed_cells_weighted += weight;
+ 				}
+ 				traversed_cells++;
+ 			}
+-			color = colorscale_rainbow(def_scale_u*sum/traversed_cells_weighted);
+-			traversed_cells_weighted *= 2.0f*def_scale_u;
++			color = colorscale_rainbow(wt_su*sum/traversed_cells_weighted);
++			traversed_cells_weighted *= 2.0f*wt_su;
+ 			break;
+ 		case 1: // coloring by density
+ 			while(traversed_cells<Nx+Ny+Nz) { // limit number of traversed cells to space diagonal
+@@ -2719,8 +2727,8 @@
+ 				}
+ 				traversed_cells++;
+ 			}
+-			color = colorscale_twocolor(0.5f+def_scale_rho*(sum/traversed_cells_weighted-1.0f));
+-			traversed_cells_weighted *= def_scale_rho;
++			color = colorscale_twocolor(0.5f+wt_sr*(sum/traversed_cells_weighted-1.0f));
++			traversed_cells_weighted *= wt_sr;
+ 			break;
+ )+"#ifdef TEMPERATURE"+R(
+ 		case 2: // coloring by temperature
+@@ -2766,9 +2774,9 @@
+ 	if(distance==-1.0f) return;
+ 	camray.origin = camray.origin+fmax(distance+0.005f, 0.005f)*camray.direction;
+ )+"#ifndef TEMPERATURE"+R(
+-	bitmap[n] = ray_grid_traverse_sum(bitmap[n], camray, def_Nx, def_Ny, def_Nz, field_mode, rho, u, flags);
++	bitmap[n] = ray_grid_traverse_sum(camera[15], camera[16], bitmap[n], camray, def_Nx, def_Ny, def_Nz, field_mode, rho, u, flags);
+ )+"#else"+R( // TEMPERATURE
+-	bitmap[n] = ray_grid_traverse_sum(bitmap[n], camray, def_Nx, def_Ny, def_Nz, field_mode, rho, u, flags, T);
++	bitmap[n] = ray_grid_traverse_sum(camera[15], camera[16], bitmap[n], camray, def_Nx, def_Ny, def_Nz, field_mode, rho, u, flags, T);
+ )+"#endif"+R( // TEMPERATURE
+ }
+ 
+@@ -2946,6 +2954,7 @@
+ 		}
+ 	}
+ 	barrier(CLK_LOCAL_MEM_FENCE);
++	if(xyz.x<10u||xyz.y<6u||xyz.z<3u||xyz.x+10u>def_Nx||xyz.y+6u>def_Ny||xyz.z+6u>def_Nz) return; // wind-tunnel: hide noise at the tunnel walls
+ 	if(xyz.x>=def_Nx-1u||xyz.y>=def_Ny-1u||xyz.z>=def_Nz-1u||is_halo_mc(xyz)) return; // don't execute graphics_q() on marching-cubes halo
+ )+"#else"+R( // do not use local memory
+ 	if(n>=(uxx)(def_Nx-1u)*(uxx)(def_Ny-1u)*(uxx)(def_Nz-1u)) return;
+@@ -3210,6 +3219,245 @@
+ 	//draw_circle(p, 0.5f, c, camera_cache, bitmap, zbuffer);
+ }
+ )+"#endif"+R( // PARTICLES
++)+R(kernel void wt_apply(global fpxx* fi, global float* rho, global float* u, global uchar* flags, global float* F, const global uchar* mask, const ulong t, const float wind, const int ground) { // wind-tunnel: place model, ground and inflow in the running simulation
++	const uxx n = get_global_id(0);
++	if(n>=(uxx)def_N) return;
++	const uint3 xyz = coordinates(n);
++	const bool was_solid=(flags[n]&TYPE_BO)==TYPE_S, was_fan=(flags[n]&TYPE_Y)!=0;
++	uchar f = 0u;
++	if(ground&&xyz.z==0u) f = TYPE_S;
++	else if(xyz.x==0u||xyz.x==def_Nx-1u||xyz.y==0u||xyz.y==def_Ny-1u||xyz.z==0u||xyz.z==def_Nz-1u) f = TYPE_E;
++	else if(mask[n]==1u) f = TYPE_S|TYPE_X;
++	else if(mask[n]==2u) f = TYPE_Y;
++	if(was_fan&&f!=TYPE_Y) store3(F, n, (float3)(0.0f, 0.0f, 0.0f));
++	flags[n] = f;
++	if(f==TYPE_E) {
++		rho[n] = 1.0f;
++		store3(u, n, (float3)(wind, 0.0f, 0.0f));
++	} else if(f&TYPE_S) {
++		rho[n] = 1.0f;
++		store3(u, n, (float3)(0.0f, 0.0f, 0.0f));
++	}
++	if(!was_solid&&(f&TYPE_S)) { // cell has been covered: remove the momentum of the fluid, otherwise it counts as force on the model
++		uxx j[def_velocity_set];
++		neighbors(n, j);
++		float feq[def_velocity_set];
++		calculate_f_eq(1.0f, 0.0f, 0.0f, 0.0f, feq);
++		store_f(n, feq, fi, j, t);
++	}
++	if(was_solid&&!(f&TYPE_S)) { // cell has been uncovered: fill it with fluid
++		uxx j[def_velocity_set];
++		neighbors(n, j);
++		float feq[def_velocity_set];
++		if(f!=TYPE_E) {
++			rho[n] = 1.0f;
++			store3(u, n, (float3)(0.0f, 0.0f, 0.0f));
++		}
++		calculate_f_eq(1.0f, f==TYPE_E ? wind : 0.0f, 0.0f, 0.0f, feq);
++		store_f(n, feq, fi, j, t);
++		store3(F, n, (float3)(0.0f, 0.0f, 0.0f));
++	}
++}
++)+R(kernel void wt_open(global float* u, global float* rho, const global uchar* flags) { // wind-tunnel: still air: let the air leave and enter freely at the borders
++	const uxx n = get_global_id(0);
++	if(n>=(uxx)def_N||(flags[n]&TYPE_BO)!=TYPE_E) return;
++	const uint3 xyz = coordinates(n);
++	const uxx i = index((uint3)(clamp(xyz.x, 1u, def_Nx-2u), clamp(xyz.y, 1u, def_Ny-2u), clamp(xyz.z, 1u, def_Nz-2u)));
++	float3 v = (flags[i]&TYPE_BO)==TYPE_S ? (float3)(0.0f, 0.0f, 0.0f) : 0.95f*load3(u, i);
++	const float l = length(v);
++	if(!(l<0.15f)) v = l>0.0f ? v*(0.15f/l) : (float3)(0.0f, 0.0f, 0.0f);
++	rho[n] = 1.0f;
++	store3(u, n, v);
++}
++)+R(kernel void wt_fan(const global uint* cells, const global float* force, const global uchar* id, const global float* strength, const global float* fans, const global float* u, global float* F, global float* speed, const uint count) { // wind-tunnel: set the force of the fans and measure the air going through
++	const uint i = get_global_id(0);
++	if(i>=count) return;
++	const uxx n = (uxx)cells[i];
++	const uint f = (uint)id[i];
++	store3(F, n, strength[f]*(float3)(force[i], force[count+i], force[2u*count+i]));
++	speed[i] = dot(load3(u, n), (float3)(fans[8u*f+3u], fans[8u*f+4u], fans[8u*f+5u]));
++}
++)+R(uint wt_hash(uint x) {
++	x = (x^(x>>16))*0x45d9f3bu;
++	x = (x^(x>>16))*0x45d9f3bu;
++	return x^(x>>16);
++}
++)+R(float wt_random(uint* s) {
++	*s = wt_hash(*s+0x9E3779B9u);
++	return (float)(*s>>8)*5.9604645E-8f;
++}
++)+R(uxx wt_cell(const float3 p) { // cell that contains position p
++	return index((uint3)((uint)clamp(p.x+0.5f*(float)def_Nx, 0.0f, (float)def_Nx-0.5f), (uint)clamp(p.y+0.5f*(float)def_Ny, 0.0f, (float)def_Ny-0.5f), (uint)clamp(p.z+0.5f*(float)def_Nz, 0.0f, (float)def_Nz-0.5f)));
++}
++)+R(kernel void wt_advect(global float* tr, const global float* u, const global uchar* flags, const float dt, const int commit_slot, const uint seed, const float cy, const float cz, const float ry, const float rz, const int restart, const global float* fans, const uint fan_count, const float fan_share, const float u_ref) { // wind-tunnel: move tracers, slot 0 = current position, slots 1..15 = trail
++	const uint i = get_global_id(0);
++	if(i>=WT_N) return;
++	const ulong S = (ulong)WT_N*WT_H;
++	float3 p = (float3)(tr[i], tr[S+i], tr[2ul*S+i]);
++	const float hx=0.5f*(float)def_Nx-1.5f, hy=0.5f*(float)def_Ny-1.5f, hz=0.5f*(float)def_Nz-1.5f;
++	bool dead = restart!=0;
++	if(!dead) {
++		const float3 u0 = interpolate_u(u, p);
++		const float3 u1 = interpolate_u(u, p+0.5f*dt*u0); // midpoint method
++		p += dt*u1;
++		dead = !(fabs(p.x)<hx&&fabs(p.y)<hy&&fabs(p.z)<hz); // also catches NaN
++		if(!dead) dead = (flags[wt_cell(p)]&TYPE_BO)==TYPE_S;
++	}
++	uint s = wt_hash(i*7919u+seed*104729u);
++	if(!dead) dead = length(interpolate_u(u, p))*dt<1E-3f*dt&&wt_random(&s)<0.02f; // slowly recycle tracers that are stuck in dead air
++	if(!dead&&fan_share>=1.0f) { // still air: arrows would drift around the room forever
++		const float slow = length(interpolate_u(u, p))<0.05f*u_ref ? 12.0f : 1.0f;
++		dead = wt_random(&s)<slow*dt*u_ref/(2.0f*(float)def_Nx);
++	}
++	if(dead) {
++		const float a=wt_random(&s), b=wt_random(&s), c=wt_random(&s);
++		p.x = restart ? hx*(2.0f*a-1.0f)*0.99f : -hx+0.5f+a*2.0f;
++		p.y = clamp(cy+ry*(2.0f*b-1.0f), -hy+0.5f, hy-0.5f);
++		p.z = clamp(cz+rz*(2.0f*c-1.0f), -hz+0.5f, hz-0.5f);
++		if(fan_count>0u&&wt_random(&s)<fan_share) { // start in front of a fan, where the air is sucked in
++			const global float* q = fans+8u*min((uint)(wt_random(&s)*(float)fan_count), fan_count-1u); // center, axis, size, depth
++			const float3 axis = (float3)(q[3], q[4], q[5]);
++			const float3 e1=normalize(cross(axis, fabs(axis.x)<0.7f ? (float3)(1.0f, 0.0f, 0.0f) : (float3)(0.0f, 1.0f, 0.0f))), e2=cross(axis, e1);
++			const float w=wt_random(&s), along=q[6]*(a<0.6f ? 0.3f*w : 1.2f*w), r=(0.46f*q[6]+0.6f*along)*sqrt(b), g=6.2831853f*c;
++			p = (float3)(q[0], q[1], q[2])-(0.5f*q[7]+along)*axis+r*(cos(g)*e1+sin(g)*e2);
++			p = clamp(p, (float3)(-hx+0.5f, -hy+0.5f, -hz+0.5f), (float3)(hx-0.5f, hy-0.5f, hz-0.5f));
++		}
++		for(uint h=0u; h<WT_H; h++) {
++			const ulong k = (ulong)h*WT_N+i;
++			tr[k] = p.x; tr[S+k] = p.y; tr[2ul*S+k] = p.z;
++		}
++		return;
++	}
++	tr[i] = p.x; tr[S+i] = p.y; tr[2ul*S+i] = p.z;
++	if(commit_slot>0) {
++		const ulong k = (ulong)commit_slot*WT_N+i;
++		tr[k] = p.x; tr[S+k] = p.y; tr[2ul*S+k] = p.z;
++	}
++}
++)+R(float wt_pressure(const float3 p, const global float* rho, const global uchar* flags, float* weight) { // density around p, only counting fluid cells
++	const float xa=p.x-0.5f+0.5f*(float)def_Nx, ya=p.y-0.5f+0.5f*(float)def_Ny, za=p.z-0.5f+0.5f*(float)def_Nz;
++	const int xb=(int)floor(xa), yb=(int)floor(ya), zb=(int)floor(za);
++	float sum=0.0f, w=0.0f;
++	for(int k=-1; k<=2; k++) for(int j=-1; j<=2; j++) for(int i=-1; i<=2; i++) {
++		const int x=xb+i, y=yb+j, z=zb+k;
++		if(x<0||y<0||z<0||x>=(int)def_Nx||y>=(int)def_Ny||z>=(int)def_Nz) continue;
++		const uxx n = index((uint3)((uint)x, (uint)y, (uint)z));
++		if((flags[n]&TYPE_BO)==TYPE_S) continue;
++		const float d = fmax(1.0f-0.5f*fabs(xa-(float)x), 0.0f)*fmax(1.0f-0.5f*fabs(ya-(float)y), 0.0f)*fmax(1.0f-0.5f*fabs(za-(float)z), 0.0f);
++		sum += d*(rho[n]-1.0f);
++		w += d;
++	}
++	*weight = w;
++	return w>0.0f ? sum/w : 0.0f;
++}
++)+R(kernel void wt_draw_mesh(const global float* camera, global int* bitmap, volatile global int* zbuffer, const global float* mesh, const global float* rho, const global uchar* flags, const int pass,
++	const float m00, const float m01, const float m02, const float m03, const float m10, const float m11, const float m12, const float m13, const float m20, const float m21, const float m22, const float m23, volatile global int* ghost) { // wind-tunnel: pass 2 = clear ghost buffer, 3 and 4 = see-through model on top of the picture; draw the original triangles of the model, pass 0 = depth only, pass 1 = color
++	const uint t = get_global_id(0);
++	if(pass==2) {
++		if(t<def_screen_width*def_screen_height) ghost[t] = -2147483647;
++		return;
++	}
++	if(as_uint(mesh[0])<=t) return; // mesh[0] = number of triangles
++	const global float* v = mesh+1ul+18ul*(ulong)t; // 3 positions, 3 normals
++	float camera_cache[15];
++	for(uint c=0u; c<15u; c++) camera_cache[c] = camera[c];
++	const float zoom=camera_cache[0], dis=camera_cache[1];
++	const float3 pos=(float3)(camera_cache[2], camera_cache[3], camera_cache[4]);
++	const float3 Rx=(float3)(camera_cache[5], camera_cache[6], camera_cache[7]), Ry=(float3)(camera_cache[8], camera_cache[9], camera_cache[10]), Rz=(float3)(camera_cache[11], camera_cache[12], camera_cache[13]);
++	float3 p[3];
++	float sx[3], sy[3], sz[3];
++	for(uint i=0u; i<3u; i++) {
++		const float3 a = (float3)(v[3u*i], v[3u*i+1u], v[3u*i+2u]);
++		p[i] = (float3)(m00*a.x+m01*a.y+m02*a.z+m03, m10*a.x+m11*a.y+m12*a.z+m13, m20*a.x+m21*a.y+m22*a.z+m23);
++		const float3 r = p[i]-pos;
++		sz[i] = dot(Rz, r);
++		const float rs = zoom*dis/(dis-sz[i]*zoom);
++		if(!(rs>0.0f)) return; // behind the camera
++		sx[i] = dot(Rx, r)*rs+0.5f*(float)def_screen_width;
++		sy[i] = dot(Ry, r)*rs+0.5f*(float)def_screen_height;
++	}
++	const int x0=(int)ceil(clamp(fmin(fmin(sx[0], sx[1]), sx[2]), 0.0f, (float)def_screen_width )), x1=(int)floor(clamp(fmax(fmax(sx[0], sx[1]), sx[2]), -1.0f, (float)def_screen_width -1.0f));
++	const int y0=(int)ceil(clamp(fmin(fmin(sy[0], sy[1]), sy[2]), 0.0f, (float)def_screen_height)), y1=(int)floor(clamp(fmax(fmax(sy[0], sy[1]), sy[2]), -1.0f, (float)def_screen_height-1.0f));
++	if(x0>x1||y0>y1) return; // off screen or between pixels
++	const float area = (sx[1]-sx[0])*(sy[2]-sy[0])-(sx[2]-sx[0])*(sy[1]-sy[0]);
++	if(area==0.0f) return;
++	const float3 h = 0.5f*(float3)((float)def_Nx, (float)def_Ny, (float)def_Nz);
++	bool cut = false; // sticks out of the tunnel
++	for(uint i=0u; i<3u; i++) cut = cut||fabs(p[i].x)>h.x||fabs(p[i].y)>h.y||fabs(p[i].z)>h.z;
++	float3 c[3];
++	bool colored = false;
++	const float ia = 1.0f/area;
++	for(int y=y0; y<=y1; y++) for(int x=x0; x<=x1; x++) {
++		const float w0 = ((sx[1]-(float)x)*(sy[2]-(float)y)-(sx[2]-(float)x)*(sy[1]-(float)y))*ia;
++		const float w1 = ((sx[2]-(float)x)*(sy[0]-(float)y)-(sx[0]-(float)x)*(sy[2]-(float)y))*ia;
++		const float w2 = 1.0f-w0-w1;
++		if(w0<-1E-4f||w1<-1E-4f||w2<-1E-4f) continue; // tiny overlap, so there are no gaps between triangles
++		if(cut) {
++			const float3 q = fabs(w0*p[0]+w1*p[1]+w2*p[2]);
++			if(q.x>h.x||q.y>h.y||q.z>h.z) continue;
++		}
++		const int z=(int)((w0*sz[0]+w1*sz[1]+w2*sz[2])*1E3f), k=x+y*def_screen_width;
++		if(pass==0) atomic_max(&zbuffer[k], z);
++		else if(pass==3) { if(z>zbuffer[k]) atomic_max(&ghost[k], z); }
++		else if(z==(pass==4 ? ghost[k] : zbuffer[k])) {
++			if(pass==4&&atomic_cmpxchg(&ghost[k], z, 2147483647)!=z) continue; // blend every pixel only once
++			if(!colored) { // only triangles that are visible need colors
++				for(uint i=0u; i<3u; i++) {
++						const float3 a = (float3)(v[9u+3u*i], v[10u+3u*i], v[11u+3u*i]);
++						const float3 nr = normalize((float3)(m00*a.x+m01*a.y+m02*a.z, m10*a.x+m11*a.y+m12*a.z, m20*a.x+m21*a.y+m22*a.z));
++						int color = 0xDFDFDF;
++						if(def_scale_F>0.0f) { // look at the air just outside of the surface; try the other side if the triangle is inside out
++							float w0, w1;
++							const float o0=wt_pressure(p[i]+1.5f*nr, rho, flags, &w0), o1=wt_pressure(p[i]-1.5f*nr, rho, flags, &w1);
++							color = wt_pressure_color(def_scale_F*0.33333333f*(w0>=0.5f*w1 ? o0 : o1));
++						}
++						const uchar4 q = as_uchar4(shading(color, p[i], nr, camera_cache));
++						c[i] = (float3)((float)q.x, (float)q.y, (float)q.z);
++					}
++				colored = true;
++			}
++			float3 f = clamp(w0*c[0]+w1*c[1]+w2*c[2]+0.5f, 0.0f, 255.0f);
++			if(pass==4) {
++				const uchar4 old = as_uchar4(bitmap[k]);
++				const float3 e = cross(p[1]-p[0], p[2]-p[0]), view = p[0]-pos-Rz*(dis/zoom);
++				const float facing = fabs(dot(e, view))/fmax(length(e)*length(view), 1E-9f);
++				f = mix((float3)((float)old.x, (float)old.y, (float)old.z), f, def_scale_F>0.0f ? 0.45f : 0.13f+0.35f*(1.0f-facing));
++			}
++			bitmap[k] = as_int((uchar4)((uchar)f.x, (uchar)f.y, (uchar)f.z, (uchar)0u));
++		}
++	}
++}
++)+R(kernel void wt_draw_tracers(const global float* camera, global int* bitmap, global int* zbuffer, const global float* tr, const global float* u, const uint newest, const uint active) { // wind-tunnel: draw arrows with fading trails
++	const uint i = get_global_id(0);
++	if(i>=min(active, (uint)WT_N)) return;
++	const ulong S = (ulong)WT_N*WT_H;
++	float camera_cache[15];
++	for(uint c=0u; c<15u; c++) camera_cache[c] = camera[c];
++	const float3 head = (float3)(tr[i], tr[S+i], tr[2ul*S+i]);
++	const float3 uh = load3(u, wt_cell(head));
++	const int ch = colorscale_rainbow(0.12f+0.88f*def_scale_u*length(uh));
++	float3 p0 = head;
++	for(uint h=0u; h<WT_H-1u; h++) {
++		const uint slot = 1u+(newest-1u+(WT_H-1u)-h)%(WT_H-1u); // newest to oldest
++		const ulong k = (ulong)slot*WT_N+i;
++		const float3 p1 = (float3)(tr[k], tr[S+k], tr[2ul*S+k]);
++		const float3 d = p0-p1;
++		if(dot(d, d)>1E-6f) {
++			const int c = colorscale_rainbow(0.12f+0.88f*def_scale_u*length(load3(u, wt_cell(p1))));
++			draw_line(p0, p1, color_mix(c, def_background_color, 1.0f-0.85f*(float)h/(float)(WT_H-1u)), camera_cache, bitmap, zbuffer);
++		}
++		p0 = p1;
++	}
++	const float ul = length(uh);
++	if(ul<1E-5f) return;
++	const float3 e = uh/ul;
++	float3 side = cross(e, (float3)(camera_cache[11], camera_cache[12], camera_cache[13]));
++	const float sl = length(side);
++	if(sl<1E-3f) return;
++	side *= camera[19]/sl;
++	const float3 tip=head+2.2f*camera[19]*e, back=head-0.6f*camera[19]*e;
++	draw_triangle(tip, back+side, back-side, ch, camera_cache, bitmap, zbuffer);
++}
+ )+"#endif"+R( // GRAPHICS
+ 
+ 
+--- a/lbm.cpp
++++ b/lbm.cpp
+@@ -1,3 +1,4 @@
++// ALTERED SOURCE VERSION: modified for the "wind-tunnel" app; this is not the original FluidX3D. Changes are marked with "wind-tunnel".
+ #include "lbm.hpp"
+ 
+ 
+@@ -172,8 +173,67 @@
+ #endif // FORCE_FIELD
+ #endif // PARTICLES
+ 
++	// wind-tunnel additions
++	wt_mask = Memory<uchar>(device, N);
++	wt_tracers = Memory<float>(device, (ulong)wt_tracers_N*(ulong)wt_history, 3u);
++	kernel_wt_apply = Kernel(device, N, "wt_apply", fi, rho, u, flags, F, wt_mask, t, 0.0f, 0);
++	kernel_wt_advect = Kernel(device, (ulong)wt_tracers_N, "wt_advect", wt_tracers, u, flags, 0.0f, -1, 0u, 0.0f, 0.0f, 0.0f, 0.0f, 0);
++	wt_fans = Memory<float>(device, (ulong)wt_max_fans*8ull);
++	wt_fan_strength = Memory<float>(device, (ulong)wt_max_fans);
++	kernel_wt_advect.add_parameters(wt_fans, 0u, 0.0f, 0.0f);
++	kernel_wt_open = Kernel(device, N, "wt_open", u, rho, flags);
++
+ 	if(get_D()>1u) allocate_transfer(device);
+ }
++void LBM_Domain::wt_set_fans(const vector<uint>& cells, const vector<float>& force, const vector<uchar>& id) { // wind-tunnel
++	wt_fans.write_to_device();
++	const ulong n = (ulong)cells.size();
++	if(n==0ull) { wt_fan_count = 0u; return; }
++	wt_fan_cells = Memory<uint>(device, n);
++	wt_fan_force = Memory<float>(device, n, 3u);
++	wt_fan_id = Memory<uchar>(device, n);
++	wt_fan_speed = Memory<float>(device, n);
++	std::copy(cells.begin(), cells.end(), wt_fan_cells.data());
++	std::copy(force.begin(), force.end(), wt_fan_force.data());
++	std::copy(id.begin(), id.end(), wt_fan_id.data());
++	wt_fan_cells.write_to_device();
++	wt_fan_force.write_to_device();
++	wt_fan_id.write_to_device();
++	kernel_wt_fan = Kernel(device, n, "wt_fan", wt_fan_cells, wt_fan_force, wt_fan_id, wt_fan_strength, wt_fans, u, F, wt_fan_speed, (uint)n);
++}
++void LBM_Domain::wt_open() { // wind-tunnel
++	kernel_wt_open.enqueue_run();
++}
++void LBM_Domain::wt_run_fans() { // wind-tunnel
++	wt_fan_strength.enqueue_write_to_device();
++	kernel_wt_fan.enqueue_run();
++	wt_fan_speed.read_from_device();
++}
++bool LBM_Domain::wt_set_mesh(const float* data, const ulong triangles) { // wind-tunnel
++	const ulong length = 1ull+18ull*triangles;
++	const uint megabytes = (uint)(length*sizeof(float)/1048576ull)+1u;
++	if(triangles==0ull||megabytes>=device.info.max_global_buffer||device.info.memory_used+megabytes+64u>device.info.memory) return false;
++	wt_mesh = Memory<float>(device, length);
++	wt_mesh[0] = as_float((uint)triangles);
++	std::copy(data, data+18ull*triangles, wt_mesh.data()+1);
++	wt_mesh.write_to_device();
++	graphics.wt_make_mesh_kernel(triangles);
++	return true;
++}
++void LBM_Domain::Graphics::wt_make_mesh_kernel(const ulong triangles) { // wind-tunnel
++	if(wt_ghost_buffer.length()==0ull) wt_ghost_buffer = Memory<int>(lbm->device, bitmap.length(), 1u, false);
++	kernel_wt_draw_mesh = Kernel(lbm->device, max(triangles, bitmap.length()), "wt_draw_mesh", camera_parameters, bitmap, zbuffer, lbm->wt_mesh, lbm->rho, lbm->flags, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, wt_ghost_buffer);
++}
++void LBM_Domain::wt_apply(const float wind, const bool ground) { // wind-tunnel
++	wt_mask.enqueue_write_to_device();
++	kernel_wt_apply.set_parameters(6u, t+1ull, wind, (int)ground).enqueue_run(); // t+1 like in voxelize_mesh_on_device()
++	device.finish_queue();
++	t_last_force_field = max_ulong;
++}
++void LBM_Domain::wt_advect(const float dt, const int commit_slot, const uint seed, const float cy, const float cz, const float ry, const float rz, const bool restart, const float u_ref) { // wind-tunnel
++	kernel_wt_advect.set_parameters(3u, dt, commit_slot, seed, cy, cz, ry, rz, (int)restart).set_parameters(12u, wt_fan_count, wt_fan_share, u_ref).enqueue_run();
++	if(commit_slot>0) wt_newest = (uint)commit_slot;
++}
+ 
+ void LBM_Domain::enqueue_initialize() { // call kernel_initialize
+ 	kernel_initialize.enqueue_run();
+@@ -485,7 +545,7 @@
+ void LBM_Domain::Graphics::allocate(Device& device) {
+ 	bitmap = Memory<int>(device, camera.width*camera.height);
+ 	zbuffer = Memory<int>(device, camera.width*camera.height, 1u, lbm->get_D()>1u); // if there are multiple domains, allocate zbuffer also on host side
+-	camera_parameters = Memory<float>(device, 15u);
++	camera_parameters = Memory<float>(device, 20u); // wind-tunnel: 15 -> 20
+ 	kernel_clear = Kernel(device, bitmap.length(), "graphics_clear", bitmap, zbuffer);
+ 	kernel_graphics_flags = Kernel(device, lbm->get_N(), "graphics_flags", camera_parameters, bitmap, zbuffer, lbm->flags);
+ 	{
+@@ -507,6 +567,7 @@
+ #else // D2Q9
+ 	kernel_graphics_streamline = Kernel(device, max(lbm->get_Nx()/GRAPHICS_STREAMLINE_SPARSE, 1u)*max(lbm->get_Ny()/GRAPHICS_STREAMLINE_SPARSE, 1u), "graphics_streamline", camera_parameters, bitmap, zbuffer, 0, 0, 0, 0, 0, lbm->rho, lbm->u, lbm->flags); // 2D
+ #endif // D2Q9
++	kernel_wt_draw_tracers = Kernel(device, (ulong)LBM_Domain::wt_tracers_N, "wt_draw_tracers", camera_parameters, bitmap, zbuffer, lbm->wt_tracers, lbm->u, 0u, 0u); // wind-tunnel
+ 	{
+ 		const uint cache_required = (cb(GRAPHICS_LSQ+3u)*12u+1023u)/1024u; // in KB
+ 		const bool enable_ls = GRAPHICS_LSQ>0u&&device.info.max_workgroup_size>=cb(GRAPHICS_LSQ)&&device.info.local_cache>=cache_required;
+@@ -550,7 +611,7 @@
+ bool LBM_Domain::Graphics::update_camera() {
+ 	camera.update_matrix();
+ 	bool change = false;
+-	for(uint i=0u; i<15u; i++) {
++	for(uint i=0u; i<20u; i++) { // wind-tunnel: 15 -> 20
+ 		const float data = camera.data(i);
+ 		change |= (camera_parameters[i]!=data);
+ 		camera_parameters[i] = data;
+@@ -571,9 +632,13 @@
+ 	if(visualization_modes&VIS_PHI_RASTERIZE) kernel_graphics_rasterize_phi.enqueue_run();
+ #endif // SURFACE
+ 	if(visualization_modes&VIS_FLAG_LATTICE) kernel_graphics_flags.enqueue_run();
+-	if(visualization_modes&VIS_FLAG_SURFACE) kernel_graphics_flags_mc.enqueue_run();
++	if((visualization_modes&VIS_FLAG_SURFACE)&&lbm->wt_smooth) { // wind-tunnel
++		const float* m = lbm->wt_transform;
++		if(!lbm->wt_ghost) for(int pass=0; pass<2; pass++) kernel_wt_draw_mesh.set_parameters(6u, pass, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11]).enqueue_run();
++	} else if(visualization_modes&VIS_FLAG_SURFACE) kernel_graphics_flags_mc.enqueue_run();
+ 	if(visualization_modes&VIS_STREAMLINES) kernel_graphics_streamline.set_parameters(3u, field_mode, slice_mode, sx, sy, sz).enqueue_run();
+ 	if(visualization_modes&VIS_Q_CRITERION) kernel_graphics_q.set_parameters(3u, field_mode).enqueue_run();
++	if(visualization_modes&VIS_PARTICLES) kernel_wt_draw_tracers.set_parameters(5u, lbm->wt_newest, lbm->wt_active).enqueue_run(); // wind-tunnel
+ #ifdef PARTICLES
+ 	if(visualization_modes&VIS_PARTICLES) kernel_graphics_particles.enqueue_run();
+ #endif // PARTICLES
+@@ -604,6 +669,10 @@
+ 				break;
+ 		}
+ 	}
++	if((visualization_modes&VIS_FLAG_SURFACE)&&lbm->wt_smooth&&lbm->wt_ghost) { // wind-tunnel
++		const float* m = lbm->wt_transform;
++		for(int pass=2; pass<5; pass++) kernel_wt_draw_mesh.set_parameters(6u, pass, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11]).enqueue_run();
++	}
+ 	bitmap.enqueue_read_from_device();
+ 	if(lbm->get_D()>1u) zbuffer.enqueue_read_from_device();
+ 	return true; // new frame has been rendered
+@@ -617,14 +686,16 @@
+ 
+ string LBM_Domain::Graphics::device_defines(const Device_Info& device_info) const { return
+ 	"\n	#define GRAPHICS"
++	"\n	#define WT_N "+to_string(LBM_Domain::wt_tracers_N)+"u" // wind-tunnel
++	"\n	#define WT_H "+to_string(LBM_Domain::wt_history)+"u" // wind-tunnel
+ 	"\n	#define def_background_color " +to_string(GRAPHICS_BACKGROUND_COLOR)+""
+ 	"\n	#define def_screen_width "     +to_string(camera.width)+"u"
+ 	"\n	#define def_screen_height "    +to_string(camera.height)+"u"
+-	"\n	#define def_scale_u "          +to_string(1.0f/(0.57735027f*(GRAPHICS_U_MAX)))+"f"
+-	"\n	#define def_scale_rho "        +to_string(0.5f/(GRAPHICS_RHO_DELTA))+"f"
++	"\n	#define def_scale_u camera[15]" // wind-tunnel: runtime value
++	"\n	#define def_scale_rho camera[16]" // wind-tunnel: runtime value
+ 	"\n	#define def_scale_T "          +to_string(0.5f/(GRAPHICS_T_DELTA))+"f"
+-	"\n	#define def_scale_F "          +to_string(0.5f/(GRAPHICS_F_MAX))+"f"
+-	"\n	#define def_scale_Q_min "      +to_string(GRAPHICS_Q_CRITERION)+"f"
++	"\n	#define def_scale_F camera[18]" // wind-tunnel: runtime value
++	"\n	#define def_scale_Q_min camera[17]" // wind-tunnel: runtime value
+ 	"\n	#define def_streamline_sparse "+to_string(GRAPHICS_STREAMLINE_SPARSE)+"u"
+ 	"\n	#define def_streamline_length "+to_string(GRAPHICS_STREAMLINE_LENGTH)+"u"
+ 	"\n	#define def_n "                +to_string(1.333f)+"f" // refractive index of water for raytracing graphics
+--- a/lbm.hpp
++++ b/lbm.hpp
+@@ -1,3 +1,4 @@
++// ALTERED SOURCE VERSION: modified for the "wind-tunnel" app; this is not the original FluidX3D. Changes are marked with "wind-tunnel".
+ #pragma once
+ 
+ #include "defines.hpp"
+@@ -93,6 +94,30 @@
+ 
+ 	LBM_Domain(const Device_Info& device_info, const uint Nx, const uint Ny, const uint Nz, const uint Dx, const uint Dy, const uint Dz, const int Ox, const int Oy, const int Oz, const float nu, const float fx, const float fy, const float fz, const float sigma, const float alpha, const float beta, const uint particles_N, const float particles_rho); // compiles OpenCL C code and allocates memory
+ 
++	// wind-tunnel additions
++	static const uint wt_tracers_N=20000u, wt_history=16u; // number of tracers, trail points per tracer (slot 0 = current position)
++	uint wt_newest=1u, wt_active=6000u; // newest trail slot, number of visible tracers
++	Memory<uchar> wt_mask; // 1 = cell belongs to the model
++	Memory<float> wt_tracers; // tracer positions
++	Kernel kernel_wt_apply, kernel_wt_advect, kernel_wt_open, kernel_wt_fan;
++	static const uint wt_max_fans = 8u;
++	uint wt_fan_count = 0u;
++	float wt_fan_share = 0.0f; // share of the arrows that start at the fans
++	Memory<float> wt_fans; // per fan: center, axis, size, depth
++	Memory<float> wt_fan_strength, wt_fan_force, wt_fan_speed;
++	Memory<uint> wt_fan_cells;
++	Memory<uchar> wt_fan_id;
++	void wt_set_fans(const vector<uint>& cells, const vector<float>& force, const vector<uchar>& id); // force: x, y, z in 3 blocks
++	void wt_open(); // still air: update the borders
++	void wt_run_fans(); // send wt_fan_strength, fill wt_fan_speed
++	bool wt_ghost = false; // see-through model
++	Memory<float> wt_mesh; // model triangles for drawing
++	bool wt_smooth = false; // draw wt_mesh instead of the solid cells
++	float wt_transform[12] = { 0.0f }; // 3x4 matrix, model -> cells
++	bool wt_set_mesh(const float* data, const ulong triangles); // 18 floats per triangle; returns false if there is not enough memory
++	void wt_apply(const float wind, const bool ground); // apply wt_mask and wind speed to the running simulation
++	void wt_advect(const float dt, const int commit_slot, const uint seed, const float cy, const float cz, const float ry, const float rz, const bool restart, const float u_ref); // move tracers with the flow
++
+ 	void enqueue_initialize(); // write all data fields to device and call kernel_initialize
+ 	void enqueue_stream_collide(); // call kernel_stream_collide to perform one LBM time step
+ 	void enqueue_update_fields(); // update fields (rho, u, T) manually
+@@ -161,6 +186,9 @@
+ 		Kernel kernel_graphics_field_slice; // render one slice of velocity field according to slics settings
+ 		Kernel kernel_graphics_streamline; // render streamlines
+ 		Kernel kernel_graphics_q; // render vorticity (Q-criterion)
++		Memory<int> wt_ghost_buffer; // wind-tunnel: depth of the see-through model
++		Kernel kernel_wt_draw_mesh; // wind-tunnel: render original model
++		Kernel kernel_wt_draw_tracers; // wind-tunnel: render flow arrows
+ 
+ #ifdef SURFACE
+ 		const string path_skybox = get_exe_path()+"../skybox/skybox8k.png";
+@@ -179,6 +207,7 @@
+ 		bool update_camera(); // update camera_parameters and return if they are changed from their previous state
+ 
+ 	public:
++		void wt_make_mesh_kernel(const ulong triangles); // wind-tunnel
+ 		Graphics() {} // default constructor
+ 		Graphics(LBM_Domain* lbm) {
+ 			this->lbm = lbm;

@@ -1,0 +1,4 @@
+build/
+wind-tunnel
+# your own setups: they hold paths on your computer
+setups/
