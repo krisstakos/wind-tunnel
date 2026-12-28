@@ -125,6 +125,9 @@ The build copies the solver to `build/fluidx3d` and applies the patch there, so 
 
 ## License
 
+Our own code has the same conditions as FluidX3D, see [LICENSE.md](LICENSE.md): free for personal, educational and public research use,
+not for commercial or military use.
+
 The solver is [FluidX3D](https://github.com/ProjectPhysX/FluidX3D), Copyright (c) 2022-2026 Dr. Moritz Lehmann. This app uses an **altered version** of it
 and is not the original FluidX3D. [Its license](https://github.com/ProjectPhysX/FluidX3D/blob/master/LICENSE.md) applies to the solver, to the patch and so to
 the app as a whole: personal, educational and public research use is allowed, commercial and military use and training AI models on the source are not.
